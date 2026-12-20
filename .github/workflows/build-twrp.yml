@@ -34,10 +34,13 @@ jobs:
 
       - name: Configure swap space (12 GB)
         run: |
-          sudo fallocate -l 12G /swapfile
-          sudo chmod 600 /swapfile
-          sudo mkswap /swapfile
-          sudo swapon /swapfile
+          free -h
+          if [ ! -f /swapfile_twrp ]; then
+            sudo fallocate -l 12G /swapfile_twrp
+            sudo chmod 600 /swapfile_twrp
+            sudo mkswap /swapfile_twrp
+            sudo swapon /swapfile_twrp
+          fi
           free -h
 
       - name: Install build dependencies
