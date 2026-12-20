@@ -1,0 +1,18 @@
+# Android fstab file for Realme C35 (RMX3511 / RE87BAL1 / ums9230_nico)
+# Adapted from stock vendor_boot_a.img (RMX3511T2_13.F.89)
+
+# Dynamic logical partitions (EROFS + ext4 fallback for system)
+system          /system         erofs   ro                                          wait,avb=vbmeta_system,logical,first_stage_mount,slotselect
+system          /system         ext4    ro,barrier=1                                wait,avb=vbmeta_system,logical,first_stage_mount,slotselect
+system_ext      /system_ext     erofs   ro                                          wait,avb=vbmeta_system_ext,logical,first_stage_mount,slotselect
+vendor          /vendor         erofs   ro                                          wait,avb=vbmeta_vendor,logical,first_stage_mount,slotselect
+product         /product        erofs   ro                                          wait,avb=vbmeta_product,logical,first_stage_mount,slotselect
+vendor_dlkm     /vendor_dlkm    erofs   ro                                          wait,avb=vbmeta_vendor,logical,first_stage_mount,slotselect
+
+# Physical partitions
+/dev/block/by-name/metadata     /metadata       ext4    nodev,noatime,nosuid,errors=panic                                                                                                                               wait,formattable,first_stage_mount,check
+/dev/block/by-name/userdata     /data           f2fs    noatime,nosuid,nodev,discard,reserve_root=32768,resgid=1065,inline_xattr,inline_data,inlinecrypt,fsync_mode=nobarrier                                           latemount,wait,check,fileencryption=aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized,keydirectory=/metadata/vold/metadata_encryption,reservedsize=128M,checkpoint=fs,formattable
+/dev/block/by-name/cache        /cache          ext4    noatime,nosuid,nodev,nomblk_io_submit,noauto_da_alloc                                                                                                           wait,check
+/dev/block/by-name/cache        /cache          f2fs    noatime,nosuid,nodev,discard                                                                                                                                    wait,check
+/dev/block/by-name/prodnv       /mnt/vendor     ext4    noatime,nosuid,nodev,nomblk_io_submit,noauto_da_alloc                                                                                                           wait,check
+/dev/block/by-name/misc         /misc           emmc    defaults                                                                                                                                                        defaults

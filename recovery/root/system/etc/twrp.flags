@@ -1,0 +1,27 @@
+# TWRP flags for Realme C35 (RMX3511 / RE87BAL1 / ums9230_nico)
+# mount point   fstype  device                                      flags
+
+/boot           emmc    /dev/block/by-name/boot                     flags=slotselect;display="Boot";backup=1;flashimg=1
+/vendor_boot    emmc    /dev/block/by-name/vendor_boot              flags=slotselect;display="Vendor Boot";backup=1;flashimg=1
+/dtbo           emmc    /dev/block/by-name/dtbo                     flags=slotselect;display="DTBO";backup=1;flashimg=1
+/vbmeta         emmc    /dev/block/by-name/vbmeta                   flags=slotselect;display="VBMeta";backup=1;flashimg=1
+/vbmeta_system  emmc    /dev/block/by-name/vbmeta_system            flags=slotselect;display="VBMeta System";backup=1;flashimg=1
+/vbmeta_vendor  emmc    /dev/block/by-name/vbmeta_vendor            flags=slotselect;display="VBMeta Vendor";backup=1;flashimg=1
+/vbmeta_product emmc    /dev/block/by-name/vbmeta_product           flags=slotselect;display="VBMeta Product";backup=1;flashimg=1
+/vbmeta_system_ext emmc /dev/block/by-name/vbmeta_system_ext        flags=slotselect;display="VBMeta System Ext";backup=1;flashimg=1
+
+/super_image    emmc    /dev/block/by-name/super                    flags=display="Super Image";backup=1;flashimg=1
+/metadata       ext4    /dev/block/by-name/metadata                 flags=display="Metadata";backup=1
+/persist        emmc    /dev/block/by-name/persist                  flags=display="Persist";backup=1;flashimg=1
+/prodnv         ext4    /dev/block/by-name/prodnv                   flags=display="ProdNV";backup=1
+
+/uboot          emmc    /dev/block/by-name/uboot                    flags=slotselect;display="U-Boot";backup=1
+/sml            emmc    /dev/block/by-name/sml                      flags=slotselect;display="SML";backup=1
+/trustos        emmc    /dev/block/by-name/trustos                  flags=slotselect;display="TrustOS";backup=1
+/teecfg         emmc    /dev/block/by-name/teecfg                   flags=slotselect;display="TEECFG";backup=1
+/logo           emmc    /dev/block/by-name/logo                     flags=display="Logo";backup=1
+/fbootlogo      emmc    /dev/block/by-name/fbootlogo                flags=display="Fastboot Logo";backup=1
+
+# Removable storage
+/external_sd    vfat    /dev/block/mmcblk1p1 /dev/block/mmcblk1     flags=display="MicroSD";storage;wipeingui;removable
+/usb-otg        vfat    /dev/block/sda1 /dev/block/sda              flags=display="USB OTG";storage;wipeingui;removable
