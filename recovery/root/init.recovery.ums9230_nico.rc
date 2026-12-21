@@ -35,6 +35,7 @@ on init
     mkdir /blackbox 0755 root root
     mkdir /vendor/firmware 0755 root root
     mkdir /lib/firmware 0755 root root
+    symlink /system/bin/make_f2fs /system/bin/mkfs.f2fs
 
     # Override init.rc's early-init `setprop sys.usb.configfs 0` BEFORE `on fs` runs
     setprop sys.usb.configfs 1
@@ -69,15 +70,16 @@ on boot
     write /sys/block/mmcblk0boot1/force_ro 0
     # Run splloader dual-slot symlink script after UFS/by-name nodes exist
     start create_splloader_dual_slot_byname_path
-    # Enable CPU/SoC thermal zones (start disabled on RMX3511T2_13.F.89)
-    write /sys/class/thermal/thermal_zone1/mode enabled
-    write /sys/class/thermal/thermal_zone2/mode enabled
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.ffs.aio_compat 1
     setprop ro.adb.secure 0
     setprop sys.usb.config adb
     start adbd
+
+# Prevent adbd from racing minadbd for /dev/usb-ffs/adb/ep0 during adb sideload
+on property:sys.usb.config=sideload
+    stop adbd
 
 # Clean up extra composite function symlinks when gadget resets to none
 on property:sys.usb.config=none && property:sys.usb.configfs=1
