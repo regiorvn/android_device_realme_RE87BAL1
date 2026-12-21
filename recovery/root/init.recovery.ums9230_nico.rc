@@ -118,14 +118,16 @@ on boot
     start vendor.sprd.trusty-1-0
     start vendor.unisoc.keymint-1-0
     start vendor.gatekeeper-1-0
-    # Start AOSP boot HAL 1.1 explicitly (its init rc is disabled with no interface lines)
-    start boot-hal-1-1
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.ffs.aio_compat 1
     setprop ro.adb.secure 0
     setprop sys.usb.config adb
     start adbd
+
+# Start AOSP boot HAL 1.1 only after hwservicemanager is running (avoids v1.11 on-boot bootloop)
+on property:init.svc.hwservicemanager=running
+    start boot-hal-1-1
 
 # Prevent adbd from racing minadbd for /dev/usb-ffs/adb/ep0 during adb sideload
 on property:sys.usb.config=sideload
