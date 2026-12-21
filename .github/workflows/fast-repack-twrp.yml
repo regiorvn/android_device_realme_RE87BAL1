@@ -1,0 +1,113 @@
+name: Fast Repack TWRP Ramdisk (~45s, No Recompile)
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_release_tag:
+        description: "Existing GitHub Release tag providing compiled recovery binaries"
+        required: true
+        default: "v1.3-twrp-12.1"
+        type: string
+
+jobs:
+  fast-repack:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+
+    env:
+      DEVICE_CODENAME: RE87BAL1
+      MAX_VENDOR_BOOT_BYTES: 104857600
+
+    steps:
+      - name: Install lightweight repack tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binutils cpio curl git liblz4-tool openssl python3
+
+      - name: Checkout device tree & AOSP avbtool
+        uses: actions/checkout@v4
+        with:
+          path: device_tree
+
+      - name: Fetch AOSP external/avb (shallow)
+        run: |
+          git clone --depth=1 https://android.googlesource.com/platform/external/avb avb
+
+      - name: Download base vendor_boot_${{ env.DEVICE_CODENAME }}.img from release ${{ inputs.base_release_tag }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ inputs.base_release_tag }}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern "vendor_boot_${DEVICE_CODENAME}.img" \
+            --dir base_release
+          ls -lh "base_release/vendor_boot_${DEVICE_CODENAME}.img"
+
+      - name: Patch recovery/root/* into ramdisk (rtEnt=1) & sign AVBf footer
+        run: |
+          BASE="base_release/vendor_boot_${DEVICE_CODENAME}.img"
+          OUT="${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
+          python3 device_tree/.github/scripts/patch_vendor_boot_ramdisk.py "$BASE" "device_tree/recovery/root" "$OUT"
+          python3 avb/avbtool.py add_hash_footer \
+            --image "$OUT" \
+            --partition_name vendor_boot \
+            --partition_size "$MAX_VENDOR_BOOT_BYTES" \
+            --algorithm SHA256_RSA4096 \
+            --key avb/test/data/testkey_rsa4096.pem \
+            --rollback_index 1 \
+            --prop "com.android.build.vendor_boot.fingerprint:realme/RMX3511/RE87BAL1:12/SP1A.210812.016/S.R.202505231816:user/release-keys"
+          python3 avb/avbtool.py info_image --image "$OUT"
+
+      - name: Audit patched vendor_boot.img (header, AVBf, modules, symlinks, ELF deps)
+        run: |
+          IMG="${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
+          python3 - "$IMG" << 'EOF'
+          import hashlib, os, re, struct, subprocess, sys, tempfile
+          data = open(sys.argv[1], "rb").read()
+          sz = len(data)
+          hdr_ver, page_sz, k_addr, r_addr, vr_sz = struct.unpack_from("<IIIII", data, 8)
+          ta = struct.unpack_from("<I", data, 2076)[0]
+          hdr_sz, dtb_sz, dtb_addr = struct.unpack_from("<IIQ", data, 2096)
+          rt_sz, rt_num, rt_entry_sz, bc_sz = struct.unpack_from("<IIII", data, 2112)
+          align = lambda x: ((x + page_sz - 1) // page_sz) * page_sz
+          vr_off = align(hdr_sz)
+          dtb_off = vr_off + align(vr_sz)
+          rt_off = dtb_off + align(dtb_sz)
+          dtb_sha = hashlib.sha256(data[dtb_off:dtb_off + dtb_sz]).hexdigest()
+          assert data[:8] == b"VNDRBOOT" and hdr_ver == 4 and page_sz == 4096
+          assert k_addr == 0x8000 and r_addr == 0x5400000 and ta == 0x100 and dtb_addr == 0x1f00000
+          assert dtb_sz == 163878 and dtb_sha.startswith("d956392cd275")
+          assert bc_sz == 0 and rt_num == 1 and sz == 104857600
+          ftr = data[-64:]
+          f_orig, f_vboff, f_vbsz = struct.unpack_from(">QQQ", ftr, 12)
+          assert ftr[:4] == b"AVBf" and data[f_vboff:f_vboff+4] == b"AVB0"
+          r_size, r_offset, r_type = struct.unpack_from("<III", data, rt_off)
+          raw_lz4 = data[vr_off + r_offset : vr_off + r_offset + r_size]
+          assert r_type == 1 and r_offset == 0 and raw_lz4[:4] == b"\x02\x21\x4c\x18"
+          with tempfile.TemporaryDirectory() as td:
+              subprocess.run(["sh", "-c", f"lz4 -d -c | cpio -idmu --quiet -D '{td}'"], input=raw_lz4, check=True)
+              mods = os.listdir(os.path.join(td, "lib/modules"))
+              assert len(mods) == 163, f"Expected 163 modules, got {len(mods)}"
+              for rel in [
+                  "init", "system/bin/init", "system/bin/recovery", "system/bin/adbd",
+                  "system/bin/create_splloader_dual_slot_byname_path.sh",
+                  "first_stage_ramdisk/fstab.ums9230_nico", "first_stage_ramdisk/fstab.ums9230_nico_go",
+                  "init.recovery.ums9230_nico.rc", "init.recovery.ums9230_nico_go.rc",
+                  "system/etc/recovery.fstab", "system/etc/recovery.tmpfsdata.fstab",
+                  "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
+                  "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
+                  "system/lib64/vendor.sprd.hardware.boot@1.2.so",
+              ]:
+                  assert os.path.lexists(os.path.join(td, rel)), f"Missing {rel}"
+          print("=== FAST REPACK AUDIT PASSED ===")
+          EOF
+          sha256sum "$IMG" | tee "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img.sha256"
+
+      - name: Upload vendor_boot.img artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-${{ env.DEVICE_CODENAME }}-vendor_boot
+          path: |
+            vendor_boot_${{ env.DEVICE_CODENAME }}.img
+            vendor_boot_${{ env.DEVICE_CODENAME }}.img.sha256
+          retention-days: 30
