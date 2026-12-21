@@ -135,8 +135,8 @@ jobs:
               assert first4 == b"\x02\x21\x4c\x18", f"Expected LZ4 legacy magic 02 21 4c 18, got {first4.hex(' ')}"
               # Verify merged ramdisk contains both first-stage Android and TWRP recovery files
               raw_lz4 = data[vr_off + r_offset : vr_off + r_offset + r_size]
-              cpio_list = subprocess.run(["sh", "-c", "lz4 -d -c | cpio -t 2>/dev/null"], input=raw_lz4, capture_output=True, text=True, check=True)
-              entries = set(cpio_list.stdout.splitlines())
+              cpio_list = subprocess.run(["sh", "-c", "lz4 -d -c | cpio -t 2>/dev/null"], input=raw_lz4, capture_output=True, check=True)
+              entries = set(cpio_list.stdout.decode("utf-8", errors="replace").splitlines())
               print(f"Ramdisk[{i}] total CPIO entries: {len(entries)}")
               for required in [
                   "init",
