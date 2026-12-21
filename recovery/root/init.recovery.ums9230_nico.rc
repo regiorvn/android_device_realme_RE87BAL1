@@ -109,6 +109,9 @@ on boot
     write /sys/block/mmcblk0boot1/force_ro 0
     # Run splloader dual-slot symlink script after UFS/by-name nodes exist
     start create_splloader_dual_slot_byname_path
+    # Ensure /dev/trusty-ipc-dev0 is accessible before starting Trusty/RPMB/KeyMint stack
+    chown system system /dev/trusty-ipc-dev0
+    chmod 0660 /dev/trusty-ipc-dev0
     # Start Trusty/RPMB/KeyMint@1.0-unisoc/Gatekeeper@1.0-trusty stack for FBE v2
     start vendor.rpmbproxy
     start vendor.teensproxy

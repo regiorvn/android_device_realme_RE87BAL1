@@ -269,6 +269,37 @@ jobs:
               for opt in ["system/bin/bootctl", "system/bin/f2fs_io", "system/bin/fsck.f2fs", "system/bin/mkfs.f2fs"]:
                   print(f"optional {opt}: {'PRESENT' if os.path.lexists(os.path.join(td, opt)) else 'absent'}")
 
+              # Verify no duplicate HAL <name> declarations across vendor/etc/vintf/manifest.xml + manifest/*.xml
+              import xml.etree.ElementTree as ET
+              vintf_root = os.path.join(td, "vendor/etc/vintf")
+              vintf_files = []
+              main_xml = os.path.join(vintf_root, "manifest.xml")
+              if os.path.isfile(main_xml):
+                  vintf_files.append(main_xml)
+              frag_dir = os.path.join(vintf_root, "manifest")
+              if os.path.isdir(frag_dir):
+                  for fn in sorted(os.listdir(frag_dir)):
+                      if fn.endswith(".xml"):
+                          vintf_files.append(os.path.join(frag_dir, fn))
+              seen_hals = {}
+              dups = []
+              for vf in vintf_files:
+                  tree = ET.parse(vf)
+                  for hal in tree.getroot().findall("hal"):
+                      nm_el = hal.find("name")
+                      if nm_el is None or not nm_el.text:
+                          continue
+                      key = (nm_el.text.strip(), hal.attrib.get("format", ""))
+                      fq = tuple(sorted((el.text or "").strip() for el in hal.findall("fqname")))
+                      iface = tuple(sorted((el.findtext("name") or "").strip() for el in hal.findall("interface")))
+                      sig = (key, fq, iface)
+                      if sig in seen_hals:
+                          dups.append((sig, seen_hals[sig], vf))
+                      else:
+                          seen_hals[sig] = vf
+              print(f"VINTF check: {len(vintf_files)} xml files, {len(seen_hals)} HAL entries, {len(dups)} duplicates")
+              assert not dups, f"Duplicate VINTF HAL declarations found: {dups}"
+
               # Verify USB controller is musb-hdrc.1.auto (live-verified UDC) and the wrong index-0 name is absent
               rc_txt = open(os.path.join(td, "init.recovery.ums9230_nico.rc")).read()
               prop_txt = open(os.path.join(td, "prop.default"), errors="replace").read() if os.path.exists(os.path.join(td, "prop.default")) else ""

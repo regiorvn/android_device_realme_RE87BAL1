@@ -111,9 +111,19 @@ def patch_vendor_boot(base_img: str, recovery_root: str, out_img: str) -> None:
     base_entries = rp.parse_cpio_entries(base_cpio)
     overlay_entries = collect_overlay_entries(recovery_root)
 
+    # Remove stale duplicate VINTF fragment XMLs (declared in vendor/etc/vintf/manifest.xml)
+    remove_paths = {
+        "vendor/etc/vintf/manifest/manifest_trusty.xml",
+        "vendor/etc/vintf/manifest/android.hardware.gatekeeper@1.0-service.trusty.xml",
+        "vendor/etc/vintf/manifest/android.hardware.security.keymint@1.0-unisoc.service.xml",
+        "vendor/etc/vintf/manifest/vendor.sprd.hardware.boot@1.2.xml",
+    }
+
     merged = {}
     order = []
     for name, raw in base_entries:
+        if name in remove_paths:
+            continue
         if name not in merged:
             order.append(name)
         merged[name] = raw
