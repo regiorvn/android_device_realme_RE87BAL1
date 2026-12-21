@@ -84,12 +84,13 @@ jobs:
           repo sync -c -j8 --force-sync --no-clone-bundle --no-tags --optimized-fetch --prune
           df -h
 
-      - name: Install device tree into TWRP source
+      - name: Install device tree into TWRP source & patch minuitwrp sprd-drm
         run: |
           mkdir -p "twrp/device/${DEVICE_VENDOR}/${DEVICE_CODENAME}"
           cp -a device_tree/. "twrp/device/${DEVICE_VENDOR}/${DEVICE_CODENAME}/"
           rm -rf "twrp/device/${DEVICE_VENDOR}/${DEVICE_CODENAME}/.git"
           rm -rf "twrp/device/${DEVICE_VENDOR}/${DEVICE_CODENAME}/.github"
+          python3 device_tree/.github/scripts/patch_minui_drm_sprd.py twrp/bootable/recovery/minuitwrp/graphics_drm.cpp
 
       - name: Configure ccache inside twrp/out/.ccache (writable inside AOSP nsjail)
         run: |
