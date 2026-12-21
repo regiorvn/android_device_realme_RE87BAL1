@@ -81,6 +81,8 @@ on init
     setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.ffs.aio_compat 1
     setprop ro.adb.secure 0
+    # Match live RMX3511T2_13.F.89 fscrypt v2 property so recovery uses FS_IOC_ADD_ENCRYPTION_KEY
+    setprop ro.crypto.uses_fs_ioc_add_encryption_key true
 
 on post-fs
     # Runs right after init.rc's `on fs` created /config/usb_gadget/g1 and /dev/usb-ffs

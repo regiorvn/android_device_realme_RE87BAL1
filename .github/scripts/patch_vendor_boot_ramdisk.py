@@ -126,6 +126,8 @@ def patch_vendor_boot(base_img: str, recovery_root: str, out_img: str) -> None:
         "vendor/etc/vintf/manifest/android.hardware.boot@1.2.xml",
         "system/bin/android.hardware.boot@1.2-service",
         "system/etc/init/android.hardware.boot@1.2-service.rc",
+        # Relocated to vendor/lib64/hw/ for HIDL passthrough lookup
+        "vendor/lib64/vendor.sprd.hardware.trusty@1.0-impl.so",
     }
 
     merged = {}
