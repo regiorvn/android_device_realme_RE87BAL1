@@ -87,10 +87,16 @@ jobs:
           lunch "${{ inputs.lunch_target || 'twrp_RE87BAL1-eng' }}"
           mka -j"$(nproc --all)" vendorbootimage
 
-      - name: Verify vendor_boot.img header and size
-        id: verify
+      - name: Repack vendor_boot.img to single PLATFORM ramdisk (rtEnt=1)
         run: |
           IMG="twrp/out/target/product/${DEVICE_CODENAME}/vendor_boot.img"
+          test -f "$IMG"
+          python3 device_tree/.github/scripts/repack_vendor_boot_single_platform.py "$IMG" "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
+
+      - name: Verify vendor_boot.img header, ramdisk table, and size
+        id: verify
+        run: |
+          IMG="${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
           test -f "$IMG"
           SIZE="$(stat -c%s "$IMG")"
           echo "Built image: $IMG ($SIZE bytes / max $MAX_VENDOR_BOOT_BYTES bytes)"
@@ -99,17 +105,54 @@ jobs:
             exit 1
           fi
           python3 - "$IMG" << 'EOF'
-          import struct, sys
-          data = open(sys.argv[1], "rb").read(2128)
+          import hashlib, struct, subprocess, sys
+          data = open(sys.argv[1], "rb").read()
           magic = data[:8]
           hdr_ver, page_sz, k_addr, r_addr, vr_sz = struct.unpack_from("<IIIII", data, 8)
-          print(f"magic={magic}, header_version={hdr_ver}, page_size={page_sz}, kernel_addr=0x{k_addr:08x}, ramdisk_addr=0x{r_addr:08x}, vendor_ramdisk_size={vr_sz}")
+          hdr_sz, dtb_sz, dtb_addr = struct.unpack_from("<IIQ", data, 2096)
+          rt_sz, rt_num, rt_entry_sz, bc_sz = struct.unpack_from("<IIII", data, 2112)
+          align = lambda x: ((x + page_sz - 1) // page_sz) * page_sz
+          vr_off = align(hdr_sz)
+          dtb_off = vr_off + align(vr_sz)
+          rt_off = dtb_off + align(dtb_sz)
+          dtb_sha = hashlib.sha256(data[dtb_off:dtb_off + dtb_sz]).hexdigest()
+          print(f"magic={magic}, header_version={hdr_ver}, page_size={page_sz}, kernel_addr=0x{k_addr:08x}, ramdisk_addr=0x{r_addr:08x}, dtb_addr=0x{dtb_addr:08x}, dtb_sz={dtb_sz}, dtb_sha256={dtb_sha[:12]}, vendor_ramdisk_size={vr_sz}, rtEnt={rt_num}, rt_sz={rt_sz}, bootconfig_size={bc_sz}")
           assert magic == b"VNDRBOOT", f"Bad magic: {magic}"
           assert hdr_ver == 4, f"Expected header v4, got {hdr_ver}"
           assert page_sz == 4096, f"Expected page size 4096, got {page_sz}"
+          assert dtb_sz == 163878 and dtb_sha.startswith("d956392cd275"), f"DTB mismatch: sz={dtb_sz} sha={dtb_sha}"
+          assert bc_sz == 0, f"Expected bootconfig_size=0, got {bc_sz}"
+          assert rt_num == 1, f"Expected single PLATFORM ramdisk (rtEnt=1), got {rt_num}"
+          for i in range(rt_num):
+              ent = data[rt_off + i * rt_entry_sz : rt_off + (i + 1) * rt_entry_sz]
+              r_size, r_offset, r_type = struct.unpack_from("<III", ent, 0)
+              r_name = ent[12:44].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+              first4 = data[vr_off + r_offset : vr_off + r_offset + 4]
+              print(f"Ramdisk[{i}]: type={r_type}, name={r_name!r}, offset=0x{r_offset:x}, size=0x{r_size:x} ({r_size}), first4={first4.hex(' ')}")
+              assert r_type == 1, f"Expected Ramdisk[{i}] type=1 (PLATFORM), got {r_type}"
+              assert r_name == "", f"Expected empty name on PLATFORM ramdisk, got {r_name!r}"
+              assert r_offset == 0, f"Expected offset 0, got {r_offset}"
+              assert first4 == b"\x02\x21\x4c\x18", f"Expected LZ4 legacy magic 02 21 4c 18, got {first4.hex(' ')}"
+              # Verify merged ramdisk contains both first-stage Android and TWRP recovery files
+              raw_lz4 = data[vr_off + r_offset : vr_off + r_offset + r_size]
+              cpio_list = subprocess.run(["sh", "-c", "lz4 -d -c | cpio -t 2>/dev/null"], input=raw_lz4, capture_output=True, text=True, check=True)
+              entries = set(cpio_list.stdout.splitlines())
+              print(f"Ramdisk[{i}] total CPIO entries: {len(entries)}")
+              for required in [
+                  "init",
+                  "system/bin/init",
+                  "system/bin/recovery",
+                  "system/bin/twrp",
+                  "first_stage_ramdisk/fstab.ums9230_nico",
+                  "first_stage_ramdisk/system/bin/snapuserd",
+                  "first_stage_ramdisk/system/bin/e2fsck",
+                  "lib/modules/modules.load.recovery",
+                  "init.recovery.ums9230_nico.rc",
+              ]:
+                  assert required in entries, f"Missing required entry in merged ramdisk: {required}"
+              print("All required Android first-stage + TWRP recovery entries verified.")
           EOF
-          cp "$IMG" "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
-          sha256sum "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img" | tee "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img.sha256"
+          sha256sum "$IMG" | tee "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img.sha256"
 
       - name: Upload vendor_boot.img artifact
         uses: actions/upload-artifact@v4
