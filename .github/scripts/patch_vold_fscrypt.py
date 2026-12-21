@@ -117,6 +117,51 @@ def patch_vold(vold_dir: str) -> None:
         "log FS_IOC_ADD_ENCRYPTION_KEY failure details",
     )
 
+    # 5) Create the "fscrypt" session keyring on demand if missing (ENOKEY).
+    # On v1.14, FS_IOC_ADD_ENCRYPTION_KEY succeeded (key installed in fscrypt-dm-10),
+    # then installProvisioningKey() failed with "Unable to find device keyring: Required key not available".
+    replace_once(
+        keyutil,
+        """static bool fscryptKeyring(key_serial_t* device_keyring) {
+    *device_keyring = keyctl_search(KEY_SPEC_SESSION_KEYRING, "keyring", "fscrypt", 0);
+    if (*device_keyring == -1) {
+        PLOG(ERROR) << "Unable to find device keyring";
+        return false;
+    }
+    return true;
+}""",
+        """static bool fscryptKeyring(key_serial_t* device_keyring) {
+    *device_keyring = keyctl_search(KEY_SPEC_SESSION_KEYRING, "keyring", "fscrypt", 0);
+    if (*device_keyring == -1 && errno == ENOKEY) {
+        *device_keyring = add_key("keyring", "fscrypt", nullptr, 0, KEY_SPEC_SESSION_KEYRING);
+        if (*device_keyring != -1) {
+            LOG(INFO) << "Created missing fscrypt device keyring " << *device_keyring;
+            return true;
+        }
+    }
+    if (*device_keyring == -1) {
+        PLOG(ERROR) << "Unable to find device keyring";
+        return false;
+    }
+    return true;
+}""",
+        "create missing fscrypt session keyring on demand",
+    )
+
+    # 6) Do not fail installKey() after FS_IOC_ADD_ENCRYPTION_KEY already succeeded
+    # if optional session-keyring caching fails.
+    replace_once(
+        keyutil,
+        """    if (!installProvisioningKey(key, ref, arg->key_spec)) return false;
+    return true;""",
+        """    if (!installProvisioningKey(key, ref, arg->key_spec)) {
+        LOG(WARNING) << "installProvisioningKey failed for " << ref
+                     << "; continuing because FS_IOC_ADD_ENCRYPTION_KEY succeeded";
+    }
+    return true;""",
+        "make installProvisioningKey non-fatal after FS_IOC_ADD_ENCRYPTION_KEY succeeds",
+    )
+
 
 if __name__ == "__main__":
     if len(sys.argv) != 2:
