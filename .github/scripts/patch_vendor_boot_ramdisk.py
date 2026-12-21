@@ -65,7 +65,7 @@ def collect_overlay_entries(root_dir: str, start_ino: int = 900000):
         filenames.sort()
         rel_dir = os.path.relpath(dirpath, root_dir).replace("\\", "/")
         if rel_dir != ".":
-            entries.append((rel_dir, make_cpio_newc_entry(rel_dir, 0o040755, b"", ino)))
+            entries.append((rel_dir, True, make_cpio_newc_entry(rel_dir, 0o040755, b"", ino)))
             ino += 1
         for fn in filenames:
             full = os.path.join(dirpath, fn)
@@ -77,7 +77,7 @@ def collect_overlay_entries(root_dir: str, start_ino: int = 900000):
             else:
                 with open(full, "rb") as f:
                     payload = f.read()
-            entries.append((rel, make_cpio_newc_entry(rel, mode, payload, ino)))
+            entries.append((rel, False, make_cpio_newc_entry(rel, mode, payload, ino)))
             ino += 1
     return entries
 
@@ -119,7 +119,9 @@ def patch_vendor_boot(base_img: str, recovery_root: str, out_img: str) -> None:
         merged[name] = raw
     replaced = 0
     added = 0
-    for name, raw in overlay_entries:
+    for name, is_dir, raw in overlay_entries:
+        if is_dir and name in merged:
+            continue
         if name in merged:
             replaced += 1
         else:

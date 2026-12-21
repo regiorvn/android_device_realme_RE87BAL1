@@ -117,12 +117,12 @@ jobs:
           mka -j"$(nproc --all)" vendorbootimage
           ccache -s
 
-      - name: Repack vendor_boot.img to single PLATFORM ramdisk (rtEnt=1) & add AVBf footer
+      - name: Repack vendor_boot.img to single PLATFORM ramdisk (rtEnt=1), overlay Unisoc prebuilts & add AVBf footer
         run: |
           IMG="twrp/out/target/product/${DEVICE_CODENAME}/vendor_boot.img"
           OUT="${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
           test -f "$IMG"
-          python3 device_tree/.github/scripts/repack_vendor_boot_single_platform.py "$IMG" "$OUT"
+          python3 device_tree/.github/scripts/patch_vendor_boot_ramdisk.py "$IMG" "device_tree/recovery/root" "$OUT"
           python3 twrp/external/avb/avbtool.py add_hash_footer \
             --image "$OUT" \
             --partition_name vendor_boot \
