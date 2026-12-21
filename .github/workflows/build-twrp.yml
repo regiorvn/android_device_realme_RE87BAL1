@@ -251,6 +251,8 @@ jobs:
                   "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
                   "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
                   "system/lib64/vendor.sprd.hardware.boot@1.2.so",
+                  "vendor/firmware/novatek_tm_fw.bin",
+                  "lib/firmware/novatek_tm_fw.bin",
               ]
               for rel in required:
                   p = os.path.join(td, rel)

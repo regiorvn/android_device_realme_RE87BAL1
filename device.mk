@@ -70,6 +70,8 @@ PRODUCT_COPY_FILES += \
 # Pull from rooted stock Android: adb pull /vendor/firmware/novatek_tm_fw.bin recovery/root/vendor/firmware/
 ifneq ($(wildcard $(LOCAL_PATH)/recovery/root/vendor/firmware/*),)
 PRODUCT_COPY_FILES += \
+    $(call find-copy-subdir-files,*,$(LOCAL_PATH)/recovery/root/vendor/firmware,$(TARGET_COPY_OUT_VENDOR_RAMDISK)/vendor/firmware) \
+    $(call find-copy-subdir-files,*,$(LOCAL_PATH)/recovery/root/vendor/firmware,$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/firmware) \
     $(call find-copy-subdir-files,*,$(LOCAL_PATH)/recovery/root/vendor/firmware,$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware) \
     $(call find-copy-subdir-files,*,$(LOCAL_PATH)/recovery/root/vendor/firmware,$(TARGET_COPY_OUT_RECOVERY)/root/lib/firmware)
 endif
