@@ -1,13 +1,31 @@
 # TWRP init.recovery.ums9230_nico.rc for Realme C35 (RMX3511 / RE87BAL1)
 # Verified USB controller from stock prop.default: musb-hdrc.0.auto
+# Recovery-critical pieces merged from stock init.recovery.common.rc
+# (modem/cali/factorytest/wcnd/engpc/gpsd services intentionally excluded).
+
+service create_splloader_dual_slot_byname_path /system/bin/create_splloader_dual_slot_byname_path.sh
+    user root
+    group root system
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0
 
 on early-init
-    # Set SELinux permissive in recovery if needed for debugging
     write /sys/fs/selinux/checkreqprot 0
+    loglevel 7
 
 on init
+    start create_splloader_dual_slot_byname_path
+
     export PATH /sbin:/system/bin:/vendor/bin
     export ANDROID_ROOT /system_root
+    export SECONDARY_STORAGE /storage/sdcard0
+
+    mkdir /storage
+    mkdir /storage/sdcard1
+    mkdir /storage/sdcard0
+    symlink /storage/sdcard0 /mnt/sdcard
+    mkdir /systeminfo 0777 system system
 
     # Create mount-point for ConfigFS USB gadgets
     mount configfs none /config
@@ -23,10 +41,25 @@ on init
     write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "Conf 1"
     write /config/usb_gadget/g1/configs/b.1/MaxPower 500
 
-    # Create FFS / MTP / Fastboot gadget functions
+    # Create FFS / MTP / Fastboot and stock Unisoc gadget functions
     mkdir /config/usb_gadget/g1/functions/ffs.adb 0770 shell shell
     mkdir /config/usb_gadget/g1/functions/ffs.fastboot 0770 shell shell
     mkdir /config/usb_gadget/g1/functions/mtp.gs0 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/ptp.gs1 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/rndis.gs4 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/vser.gs7 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/accessory.gs2 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/audio_source.gs3 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/midi.gs5 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs0 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs1 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs2 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs3 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs4 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs5 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs6 0770 shell shell
+    mkdir /config/usb_gadget/g1/functions/gser.gs7 0770 shell shell
+
     mkdir /dev/usb-ffs 0770 shell shell
     mkdir /dev/usb-ffs/adb 0770 shell shell
     mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
@@ -44,6 +77,8 @@ on fs
     start adbd
 
 on boot
+    write /sys/block/mmcblk0boot0/force_ro 0
+    write /sys/block/mmcblk0boot1/force_ro 0
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.0.auto
     setprop sys.usb.ffs.aio_compat 1
@@ -56,47 +91,45 @@ on property:ro.debuggable=1
     setprop sys.usb.ffs.aio_compat 1
     start adbd
 
+# Ensure adbd is running when switching to adb (do NOT write UDC until ffs.ready=1)
+on property:sys.usb.config=adb
+    setprop sys.usb.configfs 1
+    setprop sys.usb.controller musb-hdrc.0.auto
+    start adbd
+
 on property:sys.usb.config=none && property:sys.usb.configfs=1
     write /config/usb_gadget/g1/UDC "none"
     stop adbd
     setprop sys.usb.ffs.ready 0
     rm /config/usb_gadget/g1/configs/b.1/f1
     rm /config/usb_gadget/g1/configs/b.1/f2
+    rm /config/usb_gadget/g1/configs/b.1/f3
     setprop sys.usb.state ${sys.usb.config}
 
+# Bind ADB-only gadget once ffs.adb endpoint is ready (no dependency on mtp.gs0)
 on property:sys.usb.config=adb && property:sys.usb.configfs=1 && property:sys.usb.ffs.ready=1
     write /config/usb_gadget/g1/idVendor 0x1782
     write /config/usb_gadget/g1/idProduct 0x5d06
     write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
     rm /config/usb_gadget/g1/configs/b.1/f1
     rm /config/usb_gadget/g1/configs/b.1/f2
+    rm /config/usb_gadget/g1/configs/b.1/f3
     symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
     write /config/usb_gadget/g1/UDC ${sys.usb.controller}
     setprop sys.usb.state ${sys.usb.config}
 
-on property:sys.usb.ffs.ready=1 && property:sys.usb.config=adb
+on property:sys.usb.config=adb,vser,gser && property:sys.usb.configfs=1 && property:sys.usb.ffs.ready=1
     write /config/usb_gadget/g1/idVendor 0x1782
     write /config/usb_gadget/g1/idProduct 0x5d06
-    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
+    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb_vser_gser"
     rm /config/usb_gadget/g1/configs/b.1/f1
     rm /config/usb_gadget/g1/configs/b.1/f2
+    rm /config/usb_gadget/g1/configs/b.1/f3
     symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
+    symlink /config/usb_gadget/g1/functions/vser.gs7 /config/usb_gadget/g1/configs/b.1/f2
+    symlink /config/usb_gadget/g1/functions/gser.gs0 /config/usb_gadget/g1/configs/b.1/f3
     write /config/usb_gadget/g1/UDC ${sys.usb.controller}
-    setprop sys.usb.state adb
-
-# Fallback ADB-only binding without requiring unrelated gadget functions (e.g. mtp.gs0)
-on property:sys.usb.config=adb
-    setprop sys.usb.configfs 1
-    setprop sys.usb.controller musb-hdrc.0.auto
-    start adbd
-    write /config/usb_gadget/g1/idVendor 0x1782
-    write /config/usb_gadget/g1/idProduct 0x5d06
-    write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
-    rm /config/usb_gadget/g1/configs/b.1/f1
-    rm /config/usb_gadget/g1/configs/b.1/f2
-    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
-    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
-    setprop sys.usb.state adb
+    setprop sys.usb.state ${sys.usb.config}
 
 on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1 && property:sys.usb.ffs.ready=1
     write /config/usb_gadget/g1/idVendor 0x1782
@@ -104,6 +137,7 @@ on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1 && property:sy
     write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "mtp_adb"
     rm /config/usb_gadget/g1/configs/b.1/f1
     rm /config/usb_gadget/g1/configs/b.1/f2
+    rm /config/usb_gadget/g1/configs/b.1/f3
     symlink /config/usb_gadget/g1/functions/mtp.gs0 /config/usb_gadget/g1/configs/b.1/f1
     symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f2
     write /config/usb_gadget/g1/UDC ${sys.usb.controller}
@@ -115,6 +149,7 @@ on property:sys.usb.config=fastboot && property:sys.usb.configfs=1 && property:s
     write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "fastboot"
     rm /config/usb_gadget/g1/configs/b.1/f1
     rm /config/usb_gadget/g1/configs/b.1/f2
+    rm /config/usb_gadget/g1/configs/b.1/f3
     symlink /config/usb_gadget/g1/functions/ffs.fastboot /config/usb_gadget/g1/configs/b.1/f1
     write /config/usb_gadget/g1/UDC ${sys.usb.controller}
     setprop sys.usb.state ${sys.usb.config}

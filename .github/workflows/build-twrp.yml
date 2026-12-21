@@ -87,13 +87,22 @@ jobs:
           lunch "${{ inputs.lunch_target || 'twrp_RE87BAL1-eng' }}"
           mka -j"$(nproc --all)" vendorbootimage
 
-      - name: Repack vendor_boot.img to single PLATFORM ramdisk (rtEnt=1)
+      - name: Repack vendor_boot.img to single PLATFORM ramdisk (rtEnt=1) & add AVBf footer
         run: |
           IMG="twrp/out/target/product/${DEVICE_CODENAME}/vendor_boot.img"
+          OUT="${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
           test -f "$IMG"
-          python3 device_tree/.github/scripts/repack_vendor_boot_single_platform.py "$IMG" "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
+          python3 device_tree/.github/scripts/repack_vendor_boot_single_platform.py "$IMG" "$OUT"
+          python3 twrp/external/avb/avbtool.py add_hash_footer \
+            --image "$OUT" \
+            --partition_name vendor_boot \
+            --partition_size "$MAX_VENDOR_BOOT_BYTES" \
+            --algorithm SHA256_RSA4096 \
+            --key twrp/external/avb/test/data/testkey_rsa4096.pem \
+            --rollback_index 1
+          python3 twrp/external/avb/avbtool.py info_image --image "$OUT"
 
-      - name: Verify vendor_boot.img header, ramdisk table, and size
+      - name: Verify vendor_boot.img header, AVBf footer, ramdisk & shared libs
         id: verify
         run: |
           IMG="${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img"
@@ -105,10 +114,14 @@ jobs:
             exit 1
           fi
           python3 - "$IMG" << 'EOF'
-          import hashlib, struct, subprocess, sys
+          import hashlib, os, re, struct, subprocess, sys, tempfile
+
           data = open(sys.argv[1], "rb").read()
+          sz = len(data)
           magic = data[:8]
           hdr_ver, page_sz, k_addr, r_addr, vr_sz = struct.unpack_from("<IIIII", data, 8)
+          cmdline = data[28:28+2048].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+          ta = struct.unpack_from("<I", data, 2076)[0]
           hdr_sz, dtb_sz, dtb_addr = struct.unpack_from("<IIQ", data, 2096)
           rt_sz, rt_num, rt_entry_sz, bc_sz = struct.unpack_from("<IIII", data, 2112)
           align = lambda x: ((x + page_sz - 1) // page_sz) * page_sz
@@ -116,41 +129,126 @@ jobs:
           dtb_off = vr_off + align(vr_sz)
           rt_off = dtb_off + align(dtb_sz)
           dtb_sha = hashlib.sha256(data[dtb_off:dtb_off + dtb_sz]).hexdigest()
-          print(f"magic={magic}, header_version={hdr_ver}, page_size={page_sz}, kernel_addr=0x{k_addr:08x}, ramdisk_addr=0x{r_addr:08x}, dtb_addr=0x{dtb_addr:08x}, dtb_sz={dtb_sz}, dtb_sha256={dtb_sha[:12]}, vendor_ramdisk_size={vr_sz}, rtEnt={rt_num}, rt_sz={rt_sz}, bootconfig_size={bc_sz}")
+
+          print(f"=== VENDOR_BOOT V4 AUDIT ===")
+          print(f"size={sz} magic={magic} header_version={hdr_ver} page_size={page_sz}")
+          print(f"k=0x{k_addr:x} r=0x{r_addr:x} tags=0x{ta:x} dtb=0x{dtb_addr:x} dtb_sz={dtb_sz} dtb_sha256={dtb_sha[:12]}")
+          print(f"cmdline={cmdline!r} bootconfig_size={bc_sz} rtEnt={rt_num} rt_sz={rt_sz}")
+
           assert magic == b"VNDRBOOT", f"Bad magic: {magic}"
           assert hdr_ver == 4, f"Expected header v4, got {hdr_ver}"
           assert page_sz == 4096, f"Expected page size 4096, got {page_sz}"
+          assert k_addr == 0x8000 and r_addr == 0x5400000 and ta == 0x100 and dtb_addr == 0x1f00000, "Offset mismatch vs stock!"
           assert dtb_sz == 163878 and dtb_sha.startswith("d956392cd275"), f"DTB mismatch: sz={dtb_sz} sha={dtb_sha}"
           assert bc_sz == 0, f"Expected bootconfig_size=0, got {bc_sz}"
           assert rt_num == 1, f"Expected single PLATFORM ramdisk (rtEnt=1), got {rt_num}"
-          for i in range(rt_num):
-              ent = data[rt_off + i * rt_entry_sz : rt_off + (i + 1) * rt_entry_sz]
-              r_size, r_offset, r_type = struct.unpack_from("<III", ent, 0)
-              r_name = ent[12:44].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
-              first4 = data[vr_off + r_offset : vr_off + r_offset + 4]
-              print(f"Ramdisk[{i}]: type={r_type}, name={r_name!r}, offset=0x{r_offset:x}, size=0x{r_size:x} ({r_size}), first4={first4.hex(' ')}")
-              assert r_type == 1, f"Expected Ramdisk[{i}] type=1 (PLATFORM), got {r_type}"
-              assert r_name == "", f"Expected empty name on PLATFORM ramdisk, got {r_name!r}"
-              assert r_offset == 0, f"Expected offset 0, got {r_offset}"
-              assert first4 == b"\x02\x21\x4c\x18", f"Expected LZ4 legacy magic 02 21 4c 18, got {first4.hex(' ')}"
-              # Verify merged ramdisk contains both first-stage Android and TWRP recovery files
-              raw_lz4 = data[vr_off + r_offset : vr_off + r_offset + r_size]
-              cpio_list = subprocess.run(["sh", "-c", "lz4 -d -c | cpio -t 2>/dev/null"], input=raw_lz4, capture_output=True, check=True)
-              entries = set(cpio_list.stdout.decode("utf-8", errors="replace").splitlines())
-              print(f"Ramdisk[{i}] total CPIO entries: {len(entries)}")
-              for required in [
+          assert sz == 104857600, f"Expected exact partition size 104857600 with AVBf footer, got {sz}"
+
+          # Verify AVBf footer at EOF
+          ftr = data[-64:]
+          f_magic = ftr[:4]
+          f_maj, f_min = struct.unpack_from(">II", ftr, 4)
+          f_orig, f_vboff, f_vbsz = struct.unpack_from(">QQQ", ftr, 12)
+          print(f"AVBf: magic={f_magic} ver={f_maj}.{f_min} orig_sz=0x{f_orig:x} vbmeta_off=0x{f_vboff:x} vbmeta_sz=0x{f_vbsz:x}")
+          assert f_magic == b"AVBf", f"Missing AVBf footer at EOF! got {f_magic!r}"
+          assert data[f_vboff:f_vboff+4] == b"AVB0", "AVBf vbmeta_off does not point to AVB0 header!"
+
+          # Verify single PLATFORM fragment
+          ent = data[rt_off:rt_off + rt_entry_sz]
+          r_size, r_offset, r_type = struct.unpack_from("<III", ent, 0)
+          r_name = ent[12:44].split(b"\x00", 1)[0].decode("utf-8", errors="replace")
+          first4 = data[vr_off + r_offset : vr_off + r_offset + 4]
+          print(f"Ramdisk[0]: type={r_type}, name={r_name!r}, offset=0x{r_offset:x}, size=0x{r_size:x} ({r_size}), first4={first4.hex(' ')}")
+          assert r_type == 1 and r_name == "" and r_offset == 0, "Ramdisk[0] must be unnamed PLATFORM at offset 0"
+          assert first4 == b"\x02\x21\x4c\x18", f"Expected LZ4 legacy magic, got {first4.hex(' ')}"
+
+          # Extract merged ramdisk to temp dir for full forensic checks
+          raw_lz4 = data[vr_off + r_offset : vr_off + r_offset + r_size]
+          with tempfile.TemporaryDirectory() as td:
+              subprocess.run(
+                  ["sh", "-c", f"lz4 -d -c | cpio -idmu --quiet -D '{td}'"],
+                  input=raw_lz4, check=True
+              )
+              mod_dir = os.path.join(td, "lib", "modules")
+              mods = [m for m in os.listdir(mod_dir)] if os.path.isdir(mod_dir) else []
+              print(f"lib/modules count: {len(mods)} (stock=163)")
+              assert len(mods) == 163, f"Expected 163 lib/modules entries, found {len(mods)}"
+
+              required = [
                   "init",
                   "system/bin/init",
                   "system/bin/recovery",
+                  "system/bin/adbd",
                   "system/bin/twrp",
+                  "system/bin/create_splloader_dual_slot_byname_path.sh",
                   "first_stage_ramdisk/fstab.ums9230_nico",
                   "first_stage_ramdisk/system/bin/snapuserd",
                   "first_stage_ramdisk/system/bin/e2fsck",
+                  "lib/modules/modules.load",
                   "lib/modules/modules.load.recovery",
+                  "lib/modules/modules.dep",
+                  "lib/modules/modules.alias",
+                  "lib/modules/modules.softdep",
                   "init.recovery.ums9230_nico.rc",
-              ]:
-                  assert required in entries, f"Missing required entry in merged ramdisk: {required}"
-              print("All required Android first-stage + TWRP recovery entries verified.")
+                  "system/etc/recovery.fstab",
+                  "system/etc/recovery.tmpfsdata.fstab",
+                  "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
+                  "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
+                  "system/lib64/vendor.sprd.hardware.boot@1.2.so",
+              ]
+              for rel in required:
+                  p = os.path.join(td, rel)
+                  assert os.path.lexists(p), f"MISSING required entry: {rel}"
+              print(f"All {len(required)} required recovery + Android first-stage + Unisoc HAL entries PRESENT.")
+
+              # Verify init symlink target exists and is executable
+              init_path = os.path.join(td, "init")
+              if os.path.islink(init_path):
+                  tgt = os.readlink(init_path)
+                  resolved = os.path.join(td, tgt.lstrip("/")) if tgt.startswith("/") else os.path.join(td, tgt)
+                  print(f"init symlink -> {tgt} (exists={os.path.exists(resolved)})")
+                  assert os.path.exists(resolved), f"Broken init symlink -> {tgt}"
+
+              # Verify create_splloader_dual_slot_byname_path.sh executable
+              spl_sh = os.path.join(td, "system/bin/create_splloader_dual_slot_byname_path.sh")
+              assert os.access(spl_sh, os.X_OK), "create_splloader_dual_slot_byname_path.sh is not executable!"
+
+              # Check key binaries/HALs DT_NEEDED shared libraries
+              lib_dirs = [
+                  os.path.join(td, "system/lib64"),
+                  os.path.join(td, "system/lib64/hw"),
+                  os.path.join(td, "vendor/lib64"),
+                  os.path.join(td, "lib64"),
+              ]
+              available_libs = set()
+              for ld in lib_dirs:
+                  if os.path.isdir(ld):
+                      for f in os.listdir(ld):
+                          if f.endswith(".so"):
+                              available_libs.add(f)
+
+              targets = [
+                  "system/bin/recovery",
+                  "system/bin/adbd",
+                  "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
+                  "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
+                  "system/lib64/vendor.sprd.hardware.boot@1.2.so",
+              ]
+              missing_report = []
+              for rel in targets:
+                  p = os.path.join(td, rel)
+                  if not os.path.exists(p):
+                      continue
+                  out = subprocess.run(["readelf", "-d", p], capture_output=True, text=True).stdout
+                  needed = re.findall(r"Shared library: \[([^\]]+)\]", out)
+                  missing = [lib for lib in needed if lib not in available_libs]
+                  print(f"readelf {rel}: {len(needed)} NEEDED, {len(missing)} missing {missing if missing else ''}")
+                  if missing:
+                      missing_report.append((rel, missing))
+              if missing_report:
+                  print(f"::warning::Missing shared libs detected (non-fatal audit): {missing_report}")
+
+              print("=== AUDIT PASSED ===")
           EOF
           sha256sum "$IMG" | tee "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img.sha256"
 
