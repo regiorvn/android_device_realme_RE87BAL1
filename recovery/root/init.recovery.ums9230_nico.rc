@@ -17,6 +17,43 @@ service create_splloader_dual_slot_byname_path /system/bin/create_splloader_dual
     oneshot
     seclabel u:r:recovery:s0
 
+# Trusty / RPMB / KeyMint@1.0-unisoc / Gatekeeper@1.0-trusty stack for FBE v2 decryption
+service vendor.rpmbproxy /vendor/bin/sprdstorageproxyd -f rpmb -d /dev/trusty-ipc-dev0 -p /tmp/sprd_ss -r /dev/rpmb0
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib:/system/lib64:/system/lib:/sbin
+    disabled
+    oneshot
+    seclabel u:r:recovery:s0
+
+service vendor.teensproxy /vendor/bin/sprdstorageproxyd -f teens -d /dev/trusty-ipc-dev0 -p /tmp/sprd_tee_ss
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib:/system/lib64:/system/lib:/sbin
+    disabled
+    seclabel u:r:recovery:s0
+
+service vendor.sprd.trusty-1-0 /vendor/bin/hw/vendor.sprd.hardware.trusty@1.0-service
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib:/system/lib64:/system/lib:/sbin
+    disabled
+    seclabel u:r:recovery:s0
+
+service vendor.unisoc.keymint-1-0 /vendor/bin/hw/android.hardware.security.keymint@1.0-unisoc.service
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib:/system/lib64:/system/lib:/sbin
+    disabled
+    seclabel u:r:recovery:s0
+
+service vendor.gatekeeper-1-0 /vendor/bin/hw/android.hardware.gatekeeper@1.0-service.trusty
+    user root
+    group root
+    setenv LD_LIBRARY_PATH /vendor/lib64:/vendor/lib:/system/lib64:/system/lib:/sbin
+    disabled
+    seclabel u:r:recovery:s0
+
 on early-init
     write /sys/fs/selinux/checkreqprot 0
     loglevel 7
@@ -35,6 +72,8 @@ on init
     mkdir /blackbox 0755 root root
     mkdir /vendor/firmware 0755 root root
     mkdir /lib/firmware 0755 root root
+    mkdir /tmp/sprd_ss 0770 root root
+    mkdir /tmp/sprd_tee_ss 0770 root root
     symlink /system/bin/make_f2fs /system/bin/mkfs.f2fs
 
     # Override init.rc's early-init `setprop sys.usb.configfs 0` BEFORE `on fs` runs
@@ -70,6 +109,12 @@ on boot
     write /sys/block/mmcblk0boot1/force_ro 0
     # Run splloader dual-slot symlink script after UFS/by-name nodes exist
     start create_splloader_dual_slot_byname_path
+    # Start Trusty/RPMB/KeyMint@1.0-unisoc/Gatekeeper@1.0-trusty stack for FBE v2
+    start vendor.rpmbproxy
+    start vendor.teensproxy
+    start vendor.sprd.trusty-1-0
+    start vendor.unisoc.keymint-1-0
+    start vendor.gatekeeper-1-0
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.ffs.aio_compat 1

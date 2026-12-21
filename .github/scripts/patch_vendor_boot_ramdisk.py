@@ -52,7 +52,7 @@ def canonical_mode_for_path(rel_path: str, st_mode: int) -> int:
         return 0o040755
     if rel_path.startswith("init.recovery.") and rel_path.endswith(".rc"):
         return 0o100750
-    if rel_path.startswith("system/bin/") or rel_path.endswith(".sh") or (st_mode & 0o111):
+    if rel_path.startswith("system/bin/") or rel_path.startswith("vendor/bin/") or rel_path.endswith(".sh") or (st_mode & 0o111):
         return 0o100755
     return 0o100644
 

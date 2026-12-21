@@ -252,6 +252,13 @@ jobs:
                   "system/lib64/vendor.sprd.hardware.boot@1.2.so",
                   "vendor/firmware/novatek_tm_fw.bin",
                   "lib/firmware/novatek_tm_fw.bin",
+                  "vendor/etc/vintf/manifest.xml",
+                  "vendor/bin/sprdstorageproxyd",
+                  "vendor/bin/rpmbserver",
+                  "vendor/bin/hw/android.hardware.security.keymint@1.0-unisoc.service",
+                  "vendor/bin/hw/android.hardware.gatekeeper@1.0-service.trusty",
+                  "vendor/bin/hw/vendor.sprd.hardware.trusty@1.0-service",
+                  "vendor/bin/hw/vendor.sprd.hardware.boot@1.2-service",
               ]
               for rel in required:
                   p = os.path.join(td, rel)
@@ -303,6 +310,12 @@ jobs:
                   "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
                   "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
                   "system/lib64/vendor.sprd.hardware.boot@1.2.so",
+                  "vendor/bin/hw/android.hardware.security.keymint@1.0-unisoc.service",
+                  "vendor/bin/hw/android.hardware.gatekeeper@1.0-service.trusty",
+                  "vendor/bin/hw/vendor.sprd.hardware.trusty@1.0-service",
+                  "vendor/bin/hw/vendor.sprd.hardware.boot@1.2-service",
+                  "vendor/bin/sprdstorageproxyd",
+                  "vendor/bin/rpmbserver",
               ]
               missing_report = []
               for rel in targets:

@@ -129,13 +129,13 @@ BOARD_AVB_VENDOR_BOOT_ALGORITHM := SHA256_RSA4096
 BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX := 1
 BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX_LOCATION := 18
 
-# Crypto / FBE (verified from stock recovery.fstab: aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized)
-# Temporarily disabled for initial v1.1 bringup (Trusty/Unisoc keymaster & gatekeeper HALs
-# are not yet bundled/started in recovery). Re-enable once basic TWRP + ADB + touch boot cleanly.
+# Crypto / FBE (verified from stock recovery.fstab & live RMX3511T2_13.F.89):
+# aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized + KeyMint@1.0-unisoc + Gatekeeper@1.0-trusty
+# Vendor HALs, Trusty/RPMB stack, and VINTF manifest are overlaid from recovery/root/vendor/.
 BOARD_USES_QCOM_FBE_DECRYPTION := false
-TW_INCLUDE_CRYPTO := false
-TW_INCLUDE_CRYPTO_FBE := false
-TW_INCLUDE_FBE_METADATA_DECRYPT := false
+TW_INCLUDE_CRYPTO := true
+TW_INCLUDE_CRYPTO_FBE := true
+TW_INCLUDE_FBE_METADATA_DECRYPT := true
 TW_USE_FSCRYPT_POLICY := 2
 PLATFORM_SECURITY_PATCH := 2025-05-01
 VENDOR_SECURITY_PATCH := 2025-05-01
