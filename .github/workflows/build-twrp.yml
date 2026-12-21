@@ -253,6 +253,7 @@ jobs:
                   "vendor/firmware/novatek_tm_fw.bin",
                   "lib/firmware/novatek_tm_fw.bin",
                   "vendor/etc/vintf/manifest.xml",
+                  "system/etc/vintf/manifest.xml",
                   "vendor/bin/sprdstorageproxyd",
                   "vendor/bin/rpmbserver",
                   "vendor/bin/hw/android.hardware.security.keymint@1.0-unisoc.service",

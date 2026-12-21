@@ -6,7 +6,7 @@ on:
       base_release_tag:
         description: "Existing GitHub Release tag providing compiled recovery binaries"
         required: true
-        default: "v1.7-twrp-12.1"
+        default: "v1.8-twrp-12.1"
         type: string
 
 jobs:
