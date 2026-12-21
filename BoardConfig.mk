@@ -125,10 +125,12 @@ BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX := 1
 BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX_LOCATION := 1
 
 # Crypto / FBE (verified from stock recovery.fstab: aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized)
+# Temporarily disabled for initial v1.1 bringup (Trusty/Unisoc keymaster & gatekeeper HALs
+# are not yet bundled/started in recovery). Re-enable once basic TWRP + ADB + touch boot cleanly.
 BOARD_USES_QCOM_FBE_DECRYPTION := false
-TW_INCLUDE_CRYPTO := true
-TW_INCLUDE_CRYPTO_FBE := true
-TW_INCLUDE_FBE_METADATA_DECRYPT := true
+TW_INCLUDE_CRYPTO := false
+TW_INCLUDE_CRYPTO_FBE := false
+TW_INCLUDE_FBE_METADATA_DECRYPT := false
 TW_USE_FSCRYPT_POLICY := 2
 PLATFORM_SECURITY_PATCH := 2025-05-01
 VENDOR_SECURITY_PATCH := 2025-05-01
@@ -138,7 +140,7 @@ PLATFORM_VERSION_LAST_STABLE := 12
 # TWRP Configuration
 TW_THEME := portrait_hdpi
 TW_EXTRA_LANGUAGES := true
-TW_SCREEN_BLANK_ON_BOOT := true
+TW_SCREEN_BLANK_ON_BOOT := false
 TW_INPUT_BLACKLIST := "hbtp_vm"
 TW_USE_TOOLBOX := true
 TW_INCLUDE_REPACKTOOLS := true
@@ -147,12 +149,13 @@ TW_INCLUDE_LIBRESETPROP := true
 TW_INCLUDE_FASTBOOTD := true
 TW_EXCLUDE_APEX := true
 TW_HAS_MTP := true
-TW_NO_SCREEN_BLANK := false
+TW_NO_SCREEN_BLANK := true
 TW_BRIGHTNESS_PATH := "/sys/class/backlight/sprd_backlight/brightness"
 TW_MAX_BRIGHTNESS := 255
 TW_DEFAULT_BRIGHTNESS := 128
 
 # USB / ConfigFS (verified from stock prop.default: sys.usb.controller=musb-hdrc.0.auto)
+# Driven by recovery/root/init.recovery.ums9230_nico.rc
 TW_EXCLUDE_DEFAULT_USB_INIT := true
 
 # Debug / Logging

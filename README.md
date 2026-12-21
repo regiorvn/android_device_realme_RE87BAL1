@@ -27,13 +27,12 @@ mka vendorbootimage
 
 ## Flashing & Testing
 1. Unlock bootloader (if not already unlocked).
-2. Disable AVB verification on `vbmeta` if flashing modified `vendor_boot`:
-   ```bash
-   fastboot --disable-verity --disable-verification flash vbmeta_a vbmeta_a.img
-   ```
-3. Flash TWRP to `vendor_boot_a`:
+2. Flash TWRP to `vendor_boot_a`:
    ```bash
    fastboot flash vendor_boot_a out/target/product/RE87BAL1/vendor_boot.img
    fastboot reboot recovery
    ```
-4. Always keep your stock `vendor_boot_a.img` backup to restore immediately if needed.
+3. **Real-Device Flashing Notes (`RMX3511T2_13.F.89`, slot `_a`):**
+   - **Untouched stock `vbmeta_a.img`:** Works for Android boot through the platform ramdisk. Manually flipping `flags=0x03` (byte offset `123`) in stock `vbmeta_a.img` **without re-signing** invalidates its AVB signature and causes an immediate **logo → power off** on both normal and recovery boot. Restore untouched stock `vbmeta_a.img` if this occurs.
+   - **`spd_dump.exe` fallback:** On Windows, `uboot` fastboot can hang depending on platform-tools version (`fastboot 37.0.3` hangs on `Fetching super`; `fastboot 33.0.3` hangs on `Writing 'vbmeta_a'`). When fastboot hangs, flash `vendor_boot_a` (and restore `vbmeta_a` if needed) via `spd_dump.exe` in BootROM mode, which completes cleanly in ~17s.
+4. Always keep your stock `vendor_boot_a.img` and untouched stock `vbmeta_a.img` backups to restore immediately if needed.
