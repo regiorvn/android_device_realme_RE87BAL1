@@ -117,6 +117,10 @@ def patch_vendor_boot(base_img: str, recovery_root: str, out_img: str) -> None:
         "vendor/etc/vintf/manifest/android.hardware.gatekeeper@1.0-service.trusty.xml",
         "vendor/etc/vintf/manifest/android.hardware.security.keymint@1.0-unisoc.service.xml",
         "vendor/etc/vintf/manifest/vendor.sprd.hardware.boot@1.2.xml",
+        # Unisoc's boot impl shadows AOSP's android.hardware.boot@1.0-impl-1.1.so in the HIDL
+        # passthrough lookup (highest minor first) and registers vendor.sprd.hardware.boot@1.2
+        # as android.hardware.boot@1.0::IBootControl/default -> LegacySupport error + getService loop.
+        "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
     }
 
     merged = {}

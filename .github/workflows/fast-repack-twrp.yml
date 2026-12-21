@@ -6,7 +6,7 @@ on:
       base_release_tag:
         description: "Existing GitHub Release tag providing compiled recovery binaries"
         required: true
-        default: "v1.8-twrp-12.1"
+        default: "v1.9-twrp-12.1"
         type: string
 
 jobs:
@@ -94,7 +94,6 @@ jobs:
                   "first_stage_ramdisk/fstab.ums9230_nico", "first_stage_ramdisk/fstab.ums9230_nico_go",
                   "init.recovery.ums9230_nico.rc", "init.recovery.ums9230_nico_go.rc",
                   "system/etc/recovery.fstab", "system/etc/recovery.tmpfsdata.fstab",
-                  "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
                   "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
                   "system/lib64/vendor.sprd.hardware.boot@1.2.so",
               ]:

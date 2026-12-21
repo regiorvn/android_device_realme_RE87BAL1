@@ -44,7 +44,7 @@ PRODUCT_SHIPPING_API_LEVEL := 30
 PRODUCT_TARGET_VNDK_VERSION := 31
 
 # Copy board-specific recovery configs into vendor_boot ramdisk.
-# Note: recovery/root/system/lib64/hw/android.hardware.{boot@1.0-impl-1.2,fastboot@1.1-impl}.so
+# Note: recovery/root/system/lib64/hw/android.hardware.fastboot@1.1-impl.so
 # are intentionally overlaid post-build by patch_vendor_boot_ramdisk.py so Kati does not
 # collide with AOSP's built-in base_rules.mk targets of the same path.
 PRODUCT_COPY_FILES += \
