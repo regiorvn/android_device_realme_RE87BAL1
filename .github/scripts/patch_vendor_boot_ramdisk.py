@@ -121,6 +121,11 @@ def patch_vendor_boot(base_img: str, recovery_root: str, out_img: str) -> None:
         # passthrough lookup (highest minor first) and registers vendor.sprd.hardware.boot@1.2
         # as android.hardware.boot@1.0::IBootControl/default -> LegacySupport error + getService loop.
         "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
+        # AOSP android.hardware.boot@1.0-impl-1.1.so implements @1.1::IBootControl, NOT @1.2;
+        # keep only android.hardware.boot@1.1.xml and boot-hal-1-1.
+        "vendor/etc/vintf/manifest/android.hardware.boot@1.2.xml",
+        "system/bin/android.hardware.boot@1.2-service",
+        "system/etc/init/android.hardware.boot@1.2-service.rc",
     }
 
     merged = {}

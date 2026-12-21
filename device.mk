@@ -20,7 +20,6 @@ PRODUCT_PACKAGES += \
     android.hardware.boot@1.1-impl \
     android.hardware.boot@1.1-impl.recovery \
     android.hardware.boot@1.1-service \
-    android.hardware.boot@1.2 \
     make_f2fs.recovery \
     sload_f2fs.recovery \
     fsck.f2fs.recovery \

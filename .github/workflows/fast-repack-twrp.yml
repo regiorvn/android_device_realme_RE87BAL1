@@ -6,7 +6,7 @@ on:
       base_release_tag:
         description: "Existing GitHub Release tag providing compiled recovery binaries"
         required: true
-        default: "v1.9-twrp-12.1"
+        default: "v1.10-twrp-12.1"
         type: string
 
 jobs:
@@ -96,8 +96,16 @@ jobs:
                   "system/etc/recovery.fstab", "system/etc/recovery.tmpfsdata.fstab",
                   "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
                   "system/lib64/vendor.sprd.hardware.boot@1.2.so",
+                  "vendor/etc/vintf/manifest/android.hardware.boot@1.1.xml",
               ]:
                   assert os.path.lexists(os.path.join(td, rel)), f"Missing {rel}"
+              for bad in [
+                  "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
+                  "vendor/etc/vintf/manifest/android.hardware.boot@1.2.xml",
+                  "system/bin/android.hardware.boot@1.2-service",
+                  "system/etc/init/android.hardware.boot@1.2-service.rc",
+              ]:
+                  assert not os.path.lexists(os.path.join(td, bad)), f"Unexpected stale file {bad}"
           print("=== FAST REPACK AUDIT PASSED ===")
           EOF
           sha256sum "$IMG" | tee "${GITHUB_WORKSPACE}/vendor_boot_${DEVICE_CODENAME}.img.sha256"
