@@ -99,7 +99,8 @@ jobs:
             --partition_size "$MAX_VENDOR_BOOT_BYTES" \
             --algorithm SHA256_RSA4096 \
             --key twrp/external/avb/test/data/testkey_rsa4096.pem \
-            --rollback_index 1
+            --rollback_index 1 \
+            --prop "com.android.build.vendor_boot.fingerprint:realme/RMX3511/RE87BAL1:12/SP1A.210812.016/S.R.202505231816:user/release-keys"
           python3 twrp/external/avb/avbtool.py info_image --image "$OUT"
 
       - name: Verify vendor_boot.img header, AVBf footer, ramdisk & shared libs
@@ -182,6 +183,7 @@ jobs:
                   "system/bin/twrp",
                   "system/bin/create_splloader_dual_slot_byname_path.sh",
                   "first_stage_ramdisk/fstab.ums9230_nico",
+                  "first_stage_ramdisk/fstab.ums9230_nico_go",
                   "first_stage_ramdisk/system/bin/snapuserd",
                   "first_stage_ramdisk/system/bin/e2fsck",
                   "lib/modules/modules.load",
@@ -190,8 +192,12 @@ jobs:
                   "lib/modules/modules.alias",
                   "lib/modules/modules.softdep",
                   "init.recovery.ums9230_nico.rc",
+                  "init.recovery.ums9230_nico_go.rc",
+                  "ueventd.ums9230_nico.rc",
+                  "ueventd.ums9230_nico_go.rc",
                   "system/etc/recovery.fstab",
                   "system/etc/recovery.tmpfsdata.fstab",
+                  "system/etc/mke2fs.conf",
                   "system/lib64/hw/android.hardware.boot@1.0-impl-1.2.so",
                   "system/lib64/hw/android.hardware.fastboot@1.1-impl.so",
                   "system/lib64/vendor.sprd.hardware.boot@1.2.so",

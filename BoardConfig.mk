@@ -122,7 +122,7 @@ BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3
 BOARD_AVB_VENDOR_BOOT_KEY_PATH := external/avb/test/data/testkey_rsa4096.pem
 BOARD_AVB_VENDOR_BOOT_ALGORITHM := SHA256_RSA4096
 BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX := 1
-BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX_LOCATION := 1
+BOARD_AVB_VENDOR_BOOT_ROLLBACK_INDEX_LOCATION := 18
 
 # Crypto / FBE (verified from stock recovery.fstab: aes-256-xts:aes-256-cts:v2+inlinecrypt_optimized)
 # Temporarily disabled for initial v1.1 bringup (Trusty/Unisoc keymaster & gatekeeper HALs
@@ -148,7 +148,9 @@ TW_INCLUDE_RESETPROP := true
 TW_INCLUDE_LIBRESETPROP := true
 TW_INCLUDE_FASTBOOTD := true
 TW_EXCLUDE_APEX := true
-TW_HAS_MTP := true
+# Temporarily disable MTP for v1.3 bringup so TWRP does not tear down sys.usb.config=adb
+# at startup (GKI 5.4.254 uses FunctionFS ffs.mtp, not legacy mtp.gs0).
+TW_HAS_MTP := false
 TW_NO_SCREEN_BLANK := true
 TW_BRIGHTNESS_PATH := "/sys/class/backlight/sprd_backlight/brightness"
 TW_MAX_BRIGHTNESS := 255

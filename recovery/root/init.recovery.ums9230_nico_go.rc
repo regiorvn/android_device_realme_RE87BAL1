@@ -1,0 +1,2 @@
+# Board init.rc for ums9230_nico_go variant (dtbo_14.dtbo)
+import /init.recovery.ums9230_nico.rc
