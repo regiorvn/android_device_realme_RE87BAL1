@@ -229,9 +229,8 @@ jobs:
                   "system/bin/adbd",
                   "system/bin/twrp",
                   "system/bin/create_splloader_dual_slot_byname_path.sh",
-                  "system/bin/bootctl",
                   "system/bin/make_f2fs",
-                  "system/bin/f2fs_io",
+                  "system/bin/sload_f2fs",
                   "first_stage_ramdisk/fstab.ums9230_nico",
                   "first_stage_ramdisk/fstab.ums9230_nico_go",
                   "first_stage_ramdisk/system/bin/snapuserd",
@@ -258,6 +257,10 @@ jobs:
                   p = os.path.join(td, rel)
                   assert os.path.lexists(p), f"MISSING required entry: {rel}"
               print(f"All {len(required)} required recovery + Android first-stage + Unisoc HAL entries PRESENT.")
+
+              # Log optional recovery tools (bootctl / f2fs_io / fsck.f2fs)
+              for opt in ["system/bin/bootctl", "system/bin/f2fs_io", "system/bin/fsck.f2fs", "system/bin/mkfs.f2fs"]:
+                  print(f"optional {opt}: {'PRESENT' if os.path.lexists(os.path.join(td, opt)) else 'absent'}")
 
               # Verify USB controller is musb-hdrc.1.auto (live-verified UDC) and the wrong index-0 name is absent
               rc_txt = open(os.path.join(td, "init.recovery.ums9230_nico.rc")).read()

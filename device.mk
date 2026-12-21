@@ -15,17 +15,15 @@ AB_OTA_POSTINSTALL_CONFIG += \
     FILESYSTEM_TYPE_system=ext4 \
     POSTINSTALL_OPTIONAL_system=true
 
-# Boot control HAL, bootctl, F2FS tools & recovery e2fsprogs config
+# Boot control HAL, F2FS tools & recovery e2fsprogs config
 PRODUCT_PACKAGES += \
     android.hardware.boot@1.1-impl \
     android.hardware.boot@1.1-impl.recovery \
     android.hardware.boot@1.1-service \
     android.hardware.boot@1.2 \
-    bootctl \
-    make_f2fs \
-    sload_f2fs \
-    fsck.f2fs \
-    f2fs_io \
+    make_f2fs.recovery \
+    sload_f2fs.recovery \
+    fsck.f2fs.recovery \
     mke2fs.conf.recovery
 
 # Fastbootd
