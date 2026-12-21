@@ -15,12 +15,17 @@ AB_OTA_POSTINSTALL_CONFIG += \
     FILESYSTEM_TYPE_system=ext4 \
     POSTINSTALL_OPTIONAL_system=true
 
-# Boot control HAL & recovery e2fsprogs config
+# Boot control HAL, bootctl, F2FS tools & recovery e2fsprogs config
 PRODUCT_PACKAGES += \
     android.hardware.boot@1.1-impl \
     android.hardware.boot@1.1-impl.recovery \
     android.hardware.boot@1.1-service \
     android.hardware.boot@1.2 \
+    bootctl \
+    make_f2fs \
+    sload_f2fs \
+    fsck.f2fs \
+    f2fs_io \
     mke2fs.conf.recovery
 
 # Fastbootd
@@ -60,6 +65,14 @@ PRODUCT_COPY_FILES += \
 # Include all recovery kernel modules extracted from stock vendor_boot_a.img
 PRODUCT_COPY_FILES += \
     $(call find-copy-subdir-files,*,$(LOCAL_PATH)/recovery/root/lib/modules,$(TARGET_COPY_OUT_VENDOR_RAMDISK)/lib/modules)
+
+# Optional touchscreen firmware (e.g. novatek_tm_fw.bin for sprd-nt36xxx.ko)
+# Pull from rooted stock Android: adb pull /vendor/firmware/novatek_tm_fw.bin recovery/root/vendor/firmware/
+ifneq ($(wildcard $(LOCAL_PATH)/recovery/root/vendor/firmware/*),)
+PRODUCT_COPY_FILES += \
+    $(call find-copy-subdir-files,*,$(LOCAL_PATH)/recovery/root/vendor/firmware,$(TARGET_COPY_OUT_RECOVERY)/root/vendor/firmware) \
+    $(call find-copy-subdir-files,*,$(LOCAL_PATH)/recovery/root/vendor/firmware,$(TARGET_COPY_OUT_RECOVERY)/root/lib/firmware)
+endif
 
 # Default properties
 PRODUCT_PROPERTY_OVERRIDES += \

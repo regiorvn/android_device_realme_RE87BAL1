@@ -161,6 +161,12 @@ TW_BRIGHTNESS_PATH := "/sys/class/backlight/sprd_backlight/brightness"
 TW_MAX_BRIGHTNESS := 255
 TW_DEFAULT_BRIGHTNESS := 128
 
+# Battery & CPU temperature (verified live on v1.5 / RMX3511T2_13.F.89):
+# - /sys/class/power_supply/battery reports percent (e.g. 75), whereas sc27xx-fgu reports deci-percent (746).
+# - thermal_zone1/2 start disabled; thermal_zone15 (battery) reports millidegrees (32700 = 32.7 C).
+TW_CUSTOM_BATTERY_PATH := "/sys/class/power_supply/battery"
+TW_CUSTOM_CPU_TEMP_PATH := "/sys/class/thermal/thermal_zone15/temp"
+
 # USB / ConfigFS (verified LIVE on RMX3511T2_13.F.89: /sys/class/udc/musb-hdrc.1.auto @ 64900000.usb;
 # the stock prop.default index-0 controller name does NOT exist on this hardware)
 # Driven by recovery/root/init.recovery.ums9230_nico.rc

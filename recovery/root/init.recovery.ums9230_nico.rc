@@ -22,8 +22,6 @@ on early-init
     loglevel 7
 
 on init
-    start create_splloader_dual_slot_byname_path
-
     # Keep ANDROID_ROOT=/system from /system/etc/init/hw/init.rc (do NOT set /system_root)
     export SECONDARY_STORAGE /storage/sdcard0
 
@@ -35,6 +33,8 @@ on init
     mkdir /my_preload 0755 root root
     mkdir /my_custom 0755 root root
     mkdir /blackbox 0755 root root
+    mkdir /vendor/firmware 0755 root root
+    mkdir /lib/firmware 0755 root root
 
     # Override init.rc's early-init `setprop sys.usb.configfs 0` BEFORE `on fs` runs
     setprop sys.usb.configfs 1
@@ -67,6 +67,11 @@ on post-fs
 on boot
     write /sys/block/mmcblk0boot0/force_ro 0
     write /sys/block/mmcblk0boot1/force_ro 0
+    # Run splloader dual-slot symlink script after UFS/by-name nodes exist
+    start create_splloader_dual_slot_byname_path
+    # Enable CPU/SoC thermal zones (start disabled on RMX3511T2_13.F.89)
+    write /sys/class/thermal/thermal_zone1/mode enabled
+    write /sys/class/thermal/thermal_zone2/mode enabled
     setprop sys.usb.configfs 1
     setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.ffs.aio_compat 1

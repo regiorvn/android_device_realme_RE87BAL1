@@ -36,4 +36,8 @@ mka vendorbootimage
    - **Untouched stock `vbmeta_a.img`:** Works for Android boot through the platform ramdisk. Manually flipping `flags=0x03` (byte offset `123`) in stock `vbmeta_a.img` **without re-signing** invalidates its AVB signature and causes an immediate **logo → power off** on both normal and recovery boot. Restore untouched stock `vbmeta_a.img` if this occurs.
    - **`spd_dump.exe` fallback:** On Windows, `uboot` fastboot can hang depending on platform-tools version (`fastboot 37.0.3` hangs on `Fetching super`; `fastboot 33.0.3` hangs on `Writing 'vbmeta_a'`). When fastboot hangs, flash `vendor_boot_a` (and restore `vbmeta_a` if needed) via `spd_dump.exe` in BootROM mode, which completes cleanly in ~17s.
    - **USB controller (UDC):** verified live on a rooted `RMX3511T2_13.F.89` — `/sys/class/udc/musb-hdrc.1.auto` (`64900000.usb`), `getprop sys.usb.controller` = `musb-hdrc.1.auto`. The recovery ConfigFS gadget must bind to `musb-hdrc.1.auto`.
+   - **Touchscreen firmware (`NVTCapacitiveTouchScreen`):** `sprd-nt36xxx.ko` requests `novatek_tm_fw.bin` at probe time. To enable touch in recovery, pull it from rooted stock Android and place it at `recovery/root/vendor/firmware/novatek_tm_fw.bin` (then rebuild or run **Fast Repack**):
+     ```bash
+     adb pull /vendor/firmware/novatek_tm_fw.bin device/realme/RE87BAL1/recovery/root/vendor/firmware/
+     ```
 4. Always keep your stock `vendor_boot_a.img` and untouched stock `vbmeta_a.img` backups to restore immediately if needed.
