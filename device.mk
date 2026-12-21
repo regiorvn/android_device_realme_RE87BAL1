@@ -63,7 +63,7 @@ PRODUCT_COPY_FILES += \
 
 # Default properties
 PRODUCT_PROPERTY_OVERRIDES += \
-    sys.usb.controller=musb-hdrc.0.auto \
+    sys.usb.controller=musb-hdrc.1.auto \
     ro.sf.lcd_density=480 \
     ro.hardware=ums9230_nico \
     ro.board.platform=ums9230 \

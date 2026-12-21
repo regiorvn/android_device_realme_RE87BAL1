@@ -253,6 +253,15 @@ jobs:
                   assert os.path.lexists(p), f"MISSING required entry: {rel}"
               print(f"All {len(required)} required recovery + Android first-stage + Unisoc HAL entries PRESENT.")
 
+              # Verify USB controller is musb-hdrc.1.auto (live-verified UDC) and the wrong index-0 name is absent
+              rc_txt = open(os.path.join(td, "init.recovery.ums9230_nico.rc")).read()
+              prop_txt = open(os.path.join(td, "prop.default"), errors="replace").read() if os.path.exists(os.path.join(td, "prop.default")) else ""
+              assert "setprop sys.usb.controller musb-hdrc.1.auto" in rc_txt, "init rc does not set musb-hdrc.1.auto"
+              bad_udc = "musb-hdrc." + "0" + ".auto"
+              assert bad_udc not in rc_txt, f"init rc still references {bad_udc}"
+              assert ("sys.usb.controller=" + bad_udc) not in prop_txt, f"prop.default still sets {bad_udc}"
+              print("USB controller check: musb-hdrc.1.auto OK (no index-0 references)")
+
               # Verify init symlink target exists and is executable
               init_path = os.path.join(td, "init")
               if os.path.islink(init_path):

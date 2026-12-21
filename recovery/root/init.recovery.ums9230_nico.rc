@@ -1,7 +1,7 @@
 # TWRP init.recovery.ums9230_nico.rc for Realme C35 (RMX3511 / RE87BAL1)
 # Verified against stock RMX3511T2_13.F.89 init.recovery.common.rc,
 # TWRP 12.1 /system/etc/init/hw/init.rc, and GKI kernel 5.4.254-android12-9:
-# - USB controller: musb-hdrc.0.auto
+# - USB controller: musb-hdrc.1.auto
 # - GKI 5.4.254 provides usb_f_fs (FunctionFS: ffs.adb, ffs.fastboot, ffs.mtp),
 #   usb_f_serial (gser.gs0..7), usb_f_accessory, usb_f_audio_source, usb_f_midi,
 #   and module usb_f_vser.ko (vser.gs7); legacy usb_f_mtp (mtp.gs0) is NOT in GKI 5.4.
@@ -38,7 +38,7 @@ on init
 
     # Override init.rc's early-init `setprop sys.usb.configfs 0` BEFORE `on fs` runs
     setprop sys.usb.configfs 1
-    setprop sys.usb.controller musb-hdrc.0.auto
+    setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.ffs.aio_compat 1
     setprop ro.adb.secure 0
 
@@ -68,10 +68,11 @@ on boot
     write /sys/block/mmcblk0boot0/force_ro 0
     write /sys/block/mmcblk0boot1/force_ro 0
     setprop sys.usb.configfs 1
-    setprop sys.usb.controller musb-hdrc.0.auto
+    setprop sys.usb.controller musb-hdrc.1.auto
     setprop sys.usb.ffs.aio_compat 1
     setprop ro.adb.secure 0
     setprop sys.usb.config adb
+    start adbd
 
 # Clean up extra composite function symlinks when gadget resets to none
 on property:sys.usb.config=none && property:sys.usb.configfs=1

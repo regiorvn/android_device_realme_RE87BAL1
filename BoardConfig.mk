@@ -108,7 +108,12 @@ TARGET_COPY_OUT_VENDOR_DLKM := vendor_dlkm
 
 # Recovery
 TARGET_RECOVERY_FSTAB := $(DEVICE_PATH)/recovery/root/system/etc/recovery.fstab
+# Display: lcd_NT36672C_tm_mipi_hd 1080x2408, logo_bpix=24, sprd-drm (31000000.dpu + 31100000.dsi)
+# DRM dumb buffers (32bpp XRGB) -> RGBX_8888; RECOVERY_GRAPHICS_USE_LINELENGTH only applies to fbdev, not DRM.
 TARGET_RECOVERY_PIXEL_FORMAT := RGBX_8888
+TARGET_SCREEN_WIDTH := 1080
+TARGET_SCREEN_HEIGHT := 2408
+TARGET_SCREEN_DENSITY := 480
 TARGET_USERIMAGES_USE_EXT4 := true
 TARGET_USERIMAGES_USE_F2FS := true
 BOARD_HAS_LARGE_FILESYSTEM := true
@@ -156,7 +161,8 @@ TW_BRIGHTNESS_PATH := "/sys/class/backlight/sprd_backlight/brightness"
 TW_MAX_BRIGHTNESS := 255
 TW_DEFAULT_BRIGHTNESS := 128
 
-# USB / ConfigFS (verified from stock prop.default: sys.usb.controller=musb-hdrc.0.auto)
+# USB / ConfigFS (verified LIVE on RMX3511T2_13.F.89: /sys/class/udc/musb-hdrc.1.auto @ 64900000.usb;
+# the stock prop.default index-0 controller name does NOT exist on this hardware)
 # Driven by recovery/root/init.recovery.ums9230_nico.rc
 TW_EXCLUDE_DEFAULT_USB_INIT := true
 
