@@ -74,16 +74,6 @@ jobs:
           restore-keys: |
             ccache-${{ env.TWRP_BRANCH }}-${{ env.DEVICE_CODENAME }}-
 
-      - name: Configure ccache (5 GB compressed)
-        run: |
-          mkdir -p "${GITHUB_WORKSPACE}/.ccache"
-          ccache --set-config=cache_dir="${GITHUB_WORKSPACE}/.ccache"
-          ccache --set-config=compression=true
-          ccache --set-config=compression_level=6
-          ccache --max-size=5G
-          ccache -z
-          ccache -s
-
       - name: Initialize & sync TWRP manifest (${{ env.TWRP_BRANCH }})
         run: |
           mkdir -p twrp
@@ -101,12 +91,29 @@ jobs:
           rm -rf "twrp/device/${DEVICE_VENDOR}/${DEVICE_CODENAME}/.git"
           rm -rf "twrp/device/${DEVICE_VENDOR}/${DEVICE_CODENAME}/.github"
 
+      - name: Configure ccache inside twrp/out/.ccache (writable inside AOSP nsjail)
+        run: |
+          mkdir -p twrp/out
+          if [ -d "${GITHUB_WORKSPACE}/.ccache" ]; then
+            rm -rf twrp/out/.ccache
+            mv "${GITHUB_WORKSPACE}/.ccache" twrp/out/.ccache
+          fi
+          mkdir -p twrp/out/.ccache/tmp
+          export CCACHE_DIR="${GITHUB_WORKSPACE}/twrp/out/.ccache"
+          ccache --set-config=cache_dir="$CCACHE_DIR"
+          ccache --set-config=compression=true
+          ccache --set-config=compression_level=6
+          ccache --max-size=5G
+          ccache -z
+          ccache -s
+
       - name: Build vendorbootimage
         run: |
           cd twrp
           export USE_CCACHE=1
           export CCACHE_EXEC=/usr/bin/ccache
-          export CCACHE_DIR="${GITHUB_WORKSPACE}/.ccache"
+          export CCACHE_DIR="${GITHUB_WORKSPACE}/twrp/out/.ccache"
+          export CCACHE_TEMPDIR="${GITHUB_WORKSPACE}/twrp/out/.ccache/tmp"
           export CCACHE_COMPRESS=1
           export CCACHE_COMPRESSLEVEL=6
           export _JAVA_OPTIONS="-Xmx6g"
@@ -115,7 +122,16 @@ jobs:
           source build/envsetup.sh
           lunch "${{ inputs.lunch_target || 'twrp_RE87BAL1-eng' }}"
           mka -j"$(nproc --all)" vendorbootimage
-          ccache -s
+
+      - name: Stage ccache for cache upload
+        if: always()
+        run: |
+          if [ -d "${GITHUB_WORKSPACE}/twrp/out/.ccache" ]; then
+            export CCACHE_DIR="${GITHUB_WORKSPACE}/twrp/out/.ccache"
+            ccache -s || true
+            rm -rf "${GITHUB_WORKSPACE}/.ccache"
+            mv "${GITHUB_WORKSPACE}/twrp/out/.ccache" "${GITHUB_WORKSPACE}/.ccache"
+          fi
 
       - name: Repack vendor_boot.img to single PLATFORM ramdisk (rtEnt=1), overlay Unisoc prebuilts & add AVBf footer
         run: |
